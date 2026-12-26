@@ -45,7 +45,7 @@ Write `<job folder>/cover-letter/spec.json` (plain text, no LaTeX):
 ```
 Run:
 ```
-python3 /Users/abhinav/Ats_resume_parser/Curate_pointers/.claude/skills/cover-letter-builder/scripts/build_cover_letter.py <spec.json>
+python3 /Users/abhinav/Ats_resume_parser/.claude/skills/cover-letter-builder/scripts/build_cover_letter.py <spec.json>
 ```
 Fix every PROBLEM it prints and rebuild until `CHECKS: OK` and 1 page. The PDF lands in
 `/Users/abhinav/Ats_resume_parser/Curate_pointers/`.

@@ -4,7 +4,7 @@ usage: python3 build_cover_letter.py spec.json
 """
 import json, sys, re
 from pathlib import Path
-sys.path.insert(0, "/Users/abhinav/Ats_resume_parser/Curate_pointers/.claude/skills/resume-builder/scripts")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "resume-builder" / "scripts"))
 from latex_common import esc, compile_tex, pdf_text
 
 VISA = ("I would welcome visa sponsorship, and if that is not possible I am happy to cover it myself "

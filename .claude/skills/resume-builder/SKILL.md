@@ -118,8 +118,8 @@ Write `spec.json` in `<job folder>/resume/` (plain text, no LaTeX, no backslashe
 ```
 Run (from any folder):
 ```
-python3 /Users/abhinav/Ats_resume_parser/Curate_pointers/.claude/skills/resume-builder/scripts/build_resume.py <spec.json> --company "<Company>"
-python3 /Users/abhinav/Ats_resume_parser/Curate_pointers/.claude/skills/resume-builder/scripts/ats_check.py <pdf> <keywords.txt>
+python3 /Users/abhinav/Ats_resume_parser/.claude/skills/resume-builder/scripts/build_resume.py <spec.json> --company "<Company>"
+python3 /Users/abhinav/Ats_resume_parser/.claude/skills/resume-builder/scripts/ats_check.py <pdf> <keywords.txt>
 ```
 - If the build prints PROBLEMS, fix the spec and rebuild.
 - If coverage is under 90%: add each missing keyword to a real bullet, the summary or Skills, then rebuild.
