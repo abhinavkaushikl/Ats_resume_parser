@@ -73,7 +73,7 @@
 \textbf{((( ed.degree|tex )))} \textbar{} ((( ed.institution|tex ))) \hfill ((( ed.start|tex ))) - ((( ed.end|tex )))\par
 ((* endfor *))
 ((* for n in r.education_notes *))
-((( n|tex )))\par
+((* if n.startswith('Certifications') *))\textbf{((( n|tex )))}\par((* else *))((( n|tex )))\par((* endif *))
 ((* endfor *))
 
 \section{Technical Skills}

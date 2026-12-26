@@ -18,6 +18,10 @@ What changes (subtle tailoring):
               resume_variants.json (written by Abhinav, not an LLM); "experience_variant" in
               tailoring.json overrides the automatic pick ("timeseries" or "base")
 Everything else - skills, education, the other projects, Think Tree, the variant bullets - is the base resume.
+Optional per-job fields: "resume_style": "engineering", "skill_additions": {"MLOps / Cloud": ["AWS"]},
+"skill_order": ["MLOps / Cloud", ...], and "experience_additions": [{"employer": "Optum", "bullet": "..."}]
+(a new bullet for experience Abhinav confirmed; no numbers allowed), and "extra_projects":
+[{"name": "...", "bullets": [...]}] (confirmed ventures, listed first in Projects).
 
 Folder per job: applications/<date>/<jd-file-stem>/
   in:  tailoring.json (Claude), judge.json (Claude judge, optional)
@@ -98,6 +102,33 @@ def _set_role_title(resume, title: str, warnings: list) -> None:
     role.title = title
 
 
+def _apply_skill_additions(resume, additions: dict, warnings: list) -> None:
+    for category, items in additions.items():
+        group = next((g for g in resume.skills if g.category == category), None)
+        if group is None:
+            warnings.append(f"Skill additions skipped (unknown category): '{category}'.")
+            continue
+        if not isinstance(items, list) or not all(isinstance(item, str) for item in items):
+            warnings.append(f"Skill additions skipped (expected a list of strings): '{category}'.")
+            continue
+        for item in items:
+            if item not in group.items:
+                group.items.append(item)
+
+
+def _order_skill_groups(resume, order: list, warnings: list) -> None:
+    if not isinstance(order, list) or not all(isinstance(category, str) for category in order):
+        warnings.append("Skill group order skipped (expected a list of category names).")
+        return
+    requested = set(order)
+    categories = {group.category for group in resume.skills}
+    unknown = requested - categories
+    if unknown:
+        warnings.append(f"Unknown skill categories in order: {', '.join(sorted(unknown))}.")
+    positions = {category: index for index, category in enumerate(order)}
+    resume.skills.sort(key=lambda group: positions.get(group.category, len(order)))
+
+
 def _apply_edits(resume, locked: set[str], edits: list, company: str, warnings: list) -> list[dict]:
     """Reword existing experience bullets. Each edit must match one bullet by its start, keep exactly the
     same numbers, stay within 2 lines and not name the company; otherwise it is skipped."""
@@ -120,6 +151,45 @@ def _apply_edits(resume, locked: set[str], edits: list, company: str, warnings: 
     if done:
         warnings.append(f"Experience bullets reworded: {len(done)}")
     return done
+
+
+def _apply_additions(resume, additions: list, company: str, warnings: list) -> list[dict]:
+    """Append a NEW bullet to a role, for experience Abhinav confirmed but the base resume leaves out.
+    {"employer": "Optum", "bullet": "..."}: the employer must match one role, the bullet may hold no
+    numbers (no invented metrics), stays within 2 lines and never names the target company."""
+    done = []
+    for ad in additions or []:
+        employer = ad.get("employer", "").strip().lower()
+        new = _no_company(plain_text(ad.get("bullet", "")).strip(), company)
+        roles = [e for e in resume.experience if employer and employer in e.company.lower()]
+        why = ("no role for that employer" if not roles else "matches several roles" if len(roles) > 1
+               else "contains numbers" if _numbers(new) else f"longer than {MAX_BULLET_CHARS} characters"
+               if len(new) > MAX_BULLET_CHARS else "empty" if not new else "")
+        if why:
+            warnings.append(f"Addition skipped ({why}): '{new[:60]}'")
+            continue
+        roles[0].bullets.append(new)
+        done.append({"role": roles[0].title, "added": new})
+    if done:
+        warnings.append(f"Experience bullets added: {len(done)}")
+    return done
+
+
+CERTIFICATIONS = ("Certifications (Anthropic): Claude Certified Architect - Foundations (CCA-F) | "
+                  "Claude Certified Developer - Foundations (CCDV-F)")
+CERT_SENTENCE = "Claude Certified Architect (CCA-F) and Claude Certified Developer (CCDV-F)."
+
+
+def _add_certifications(resume) -> None:
+    """Both Claude certificates go in every resume (Abhinav, 2026-12-25): a line under Education and a
+    sentence in the summary, placed before the closing Think Tree sentence."""
+    if CERTIFICATIONS not in resume.education_notes:
+        resume.education_notes.append(CERTIFICATIONS)
+    if "CCA-F" in resume.summary and "CCDV-F" in resume.summary:
+        return
+    parts = re.split(r"(?<=[.!?])\s+", resume.summary.strip())
+    at = next((i for i, s in enumerate(parts) if re.search(r"think\s*tree", s, re.I)), len(parts))
+    resume.summary = " ".join(parts[:at] + [CERT_SENTENCE] + parts[at:])
 
 
 def _no_company(text: str, company: str) -> str:
@@ -150,6 +220,12 @@ def build(folder: Path, settings) -> dict:
     locked = {b for e in base.experience for b in e.bullets} - {b for e in plain.experience for b in e.bullets}
     _set_role_title(resume, t.get("current_role_title", ""), warnings)
     edits = _apply_edits(resume, locked, t.get("experience_edits"), company, warnings)
+    additions = _apply_additions(resume, t.get("experience_additions"), company, warnings)
+    _apply_skill_additions(resume, t.get("skill_additions", {}), warnings)
+    if t.get("skill_order"):
+        _order_skill_groups(resume, t["skill_order"], warnings)
+    if t.get("resume_style") == "engineering":
+        resume.additional_info = []
     if not _german_job(city, jd_text):
         resume.languages = [l for l in resume.languages if not l.lower().startswith("german")]
 
@@ -159,6 +235,7 @@ def build(folder: Path, settings) -> dict:
         warnings.append(f"Title '{t['title']}' not used (seniority/fit check); kept '{base.headline}'.")
     if summary := _no_company(plain_text(t.get("summary", "")), company):
         resume.summary = summary
+    _add_certifications(resume)
 
     p = t.get("project") or {}
     if p.get("bullets"):
@@ -169,6 +246,11 @@ def build(folder: Path, settings) -> dict:
                                           added=len(np.bullets), is_new=True))
     else:
         warnings.append("No new project in tailoring.json.")
+    # "extra_projects": real ventures Abhinav confirmed (e.g. a founder role without dates), listed first.
+    for x in reversed(t.get("extra_projects") or []):
+        if x.get("name") and x.get("bullets"):
+            resume.projects.insert(0, Project(name=plain_text(x["name"]), bullets=[plain_text(b) for b in x["bullets"]],
+                                              technologies=[plain_text(y) for y in x.get("technologies", [])]))
     if len(company) > 2 and company.lower() in resume.as_text().lower():
         warnings.append(f"The company name '{company}' still appears in the resume - check it.")
 
@@ -177,7 +259,10 @@ def build(folder: Path, settings) -> dict:
     pages, pdf_ok = None, True
     try:  # fit to the page limit by trimming only ADDED bullets (never base content)
         while True:
-            resume_tex.write_text(render_resume(resume, settings), encoding="utf-8")
+            resume_tex.write_text(
+                render_resume(resume, settings, style=t.get("resume_style", "default")),
+                encoding="utf-8",
+            )
             pages = pdf_page_count(compile_pdf(resume_tex, settings))
             if pages <= settings.max_resume_pages:
                 break
@@ -225,7 +310,7 @@ def build(folder: Path, settings) -> dict:
     if brief := _project_brief(resume, SimpleNamespace(jd_keywords=t.get("jd_keywords", [])), plan):
         (folder / "project_brief.md").write_text(brief, encoding="utf-8")
     report = dict(company=company, city=city, role=t.get("role", ""), pages=pages, warnings=warnings,
-                  headline=resume.headline, current_role_title=resume.experience[0].title, experience_edits=edits,
+                  headline=resume.headline, current_role_title=resume.experience[0].title, experience_edits=edits, experience_additions=additions,
                   apply_url=apply_url or listing_url, listing_url=listing_url,
                   resume=f"{folder.name}/{resume_tex.with_suffix('.pdf').name if pdf_ok else resume_tex.name}",
                   cover_letter=f"{folder.name}/{letter_file}" if letter_file else None,

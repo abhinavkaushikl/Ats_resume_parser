@@ -53,6 +53,8 @@ experience that matters most for the JD, use the JD's own words for work Abhinav
 what he brings. Clear, plain, confident.
 - Only what the resume shows: no new domains, years of experience, degrees, certifications or numbers
   that aren't in the base resume.
+- `build_resume.py` adds both Claude certificates itself (a summary sentence before Think Tree and a line
+  under Education). Leave them out of your text; they are real and confirmed by Abhinav.
 - No company name, no product names, no "passionate about <company>".
 - **Always end with the Think Tree sentence** (the same thread as the cover letter), e.g. "Alongside
   this, I am building ThinkTree.AI, a non-profit AI learning platform used by NGO teachers to support

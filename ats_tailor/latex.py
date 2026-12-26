@@ -86,11 +86,17 @@ def _project_link(name: str, settings: Settings) -> str:
     return ""
 
 
-def render_resume(resume: Resume, settings: Settings) -> str:
+def render_resume(resume: Resume, settings: Settings, style: str = "default") -> str:
+    templates = {
+        "default": "resume.tex.j2",
+        "engineering": "resume_engineering.tex.j2",
+    }
+    if style not in templates:
+        raise ValueError(f"Unknown resume style: {style}")
     projects = [
         {"p": p, "url": _project_link(p.name, settings)} for p in resume.projects
     ]
-    return _env.get_template("resume.tex.j2").render(
+    return _env.get_template(templates[style]).render(
         profile=_profile(settings), r=resume, projects=projects
     )
 
